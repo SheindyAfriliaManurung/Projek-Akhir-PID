@@ -111,15 +111,14 @@ def main() -> None:
         client.admin.command("ping")
         database = client[mongo_database()]
         store = MongoDeliveryStore(database)
-        for messages in consumer:
-            for message in messages:
-                persist_record(
-                    store,
-                    message.topic,
-                    message.value,
-                    readings_topic=args.readings_topic,
-                    alerts_topic=args.alerts_topic,
-                )
+        for message in consumer:
+            persist_record(
+                store,
+                message.topic,
+                message.value,
+                readings_topic=args.readings_topic,
+                alerts_topic=args.alerts_topic,
+            )
             consumer.commit()
     finally:
         consumer.close()

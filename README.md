@@ -190,3 +190,52 @@ the seven-day historical window.
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Menjalankan seluruh stack dengan Docker Compose
+
+Prasyarat: Docker Desktop (atau Docker Engine dengan plugin Compose) dan sekitar
+7 GB RAM untuk Docker. Tidak perlu memasang Python, Java, atau database secara lokal.
+
+Mulai dari kondisi bersih:
+
+    docker compose up -d --build
+    docker compose ps -a
+
+Compose menjalankan Mosquitto, Kafka (topik dibuat otomatis oleh `kafka-init`),
+MQTT-to-Kafka bridge, simulator, Spark streaming, MongoDB sink, MongoDB, MySQL,
+PostgreSQL, Airflow, dan Grafana. Skrip `mysql/init/001_master.sql` dan
+`sql/postgres_init.sql` dimuat otomatis saat volume database pertama kali dibuat.
+Antar-service saling memanggil lewat nama service (misalnya `kafka:9092` dan
+`mosquitto:1883`), bukan `localhost`.
+
+Konfigurasi opsional: salin `.env.example` menjadi `.env` untuk mengganti port atau
+kredensial. File `.env` tidak ikut di-commit. Tanpa `.env`, nilai bawaan di
+`docker-compose.yml` dipakai.
+
+### Port yang dibuka ke host
+
+| Service | Alamat | Catatan |
+|---|---|---|
+| Mosquitto (MQTT) | localhost:1883 | |
+| Kafka | localhost:9092 | untuk klien di luar Docker |
+| Airflow | http://localhost:8080 | login bawaan `admin` / `admin`; ubah `AIRFLOW_PORT` bila bentrok |
+| Grafana | http://localhost:3000 | login bawaan `admin` / `admin` |
+| MongoDB | 127.0.0.1:27017 | hanya dari komputer sendiri |
+| MySQL | 127.0.0.1:3306 | hanya dari komputer sendiri |
+| PostgreSQL | 127.0.0.1:5432 | hanya dari komputer sendiri |
+
+Jika sebuah port sudah dipakai program lain, isi variabel port terkait di `.env`
+(misalnya `AIRFLOW_PORT=8085`), lalu jalankan ulang `docker compose up -d`.
+
+DAG `hospital_cold_chain_etl` pada awalnya dalam keadaan paused. Aktifkan dari
+antarmuka Airflow setelah MongoDB berisi data.
+
+### Mengelola stack
+
+    docker compose stop       # hentikan, data tetap tersimpan
+    docker compose up -d      # nyalakan kembali
+    docker compose down -v    # hapus container dan seluruh data lokal
+    docker compose logs -f spark
+
+Data database, checkpoint Spark, dan log Airflow bersifat lokal dan tidak
+di-commit ke repository.
